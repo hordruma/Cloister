@@ -1,0 +1,26 @@
+# Plumbing check only (not a benchmark setup): OpenCode + token meter + scoring,
+# using the tiny model already on the laptop. Not expected to solve anything.
+name = "smoke-opencode"
+
+[roles.hard]
+where = "laptop (ollama)"
+base_url = "http://127.0.0.1:11434/v1"
+model = "llama3.2:1b"
+
+[roles.planreview]
+where = "laptop (ollama)"
+base_url = "http://127.0.0.1:11434/v1"
+model = "llama3.2:1b"
+
+[agent]
+cmd = ["@opencode"]
+timeout = 600
+
+[agent.variants]
+B = ["plan", "build", "test", "build"]
+C = ["plan", "build", "test", "build", "review", "build"]
+
+[agent.models]
+build = "hard"
+plan = "planreview"
+review = "planreview"

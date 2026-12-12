@@ -1,0 +1,4 @@
+# Calibration: changes nothing. Must score 0%.
+name = "noop"
+[agent]
+cmd = ["@noop"]

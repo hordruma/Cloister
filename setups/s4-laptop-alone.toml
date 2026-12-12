@@ -1,0 +1,24 @@
+# S4 - laptop alone: the floor, and what is available away from home.
+name = "s4-laptop-alone"
+
+[roles.all]
+where = "laptop GPU + RAM"
+server = "laptop"
+
+[agent]
+cmd = ["@opencode"]
+timeout = 3600
+
+[agent.models]   # OpenCode agent -> role
+build = "all"
+plan = "all"
+review = "all"
+explore = "all"
+general = "all"
+compaction = "all"
+title = "all"
+summary = "all"
+
+[agent.variants]   # pick with --variant B or --variant C
+B = ["plan", "build", "test", "build"]                      # plan+criteria -> write -> repo tests -> one fix if they fail
+C = ["plan", "build", "test", "build", "review", "build"]    # B, then review -> fix

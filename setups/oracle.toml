@@ -1,0 +1,5 @@
+# Calibration: applies the accepted code change. Must score ~100%.
+# If it doesn't, the scoring is wrong, not the models.
+name = "oracle"
+[agent]
+cmd = ["@oracle"]

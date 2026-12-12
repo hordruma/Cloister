@@ -1,0 +1,12 @@
+# Mined tasks, worktrees, caches and results hold text and code from private
+# repos. They stay on this machine and are never committed.
+work/
+data/
+results/
+__pycache__/
+*.pyc
+.venv/
+
+# your own machines and repos (see cluster.example.toml, repos.example.toml)
+cluster.toml
+repos.toml

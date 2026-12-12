@@ -1,0 +1,176 @@
+# Your machines and the model servers on them.
+#
+# Copy to cluster.toml (git-ignored, so your usernames and addresses stay out of the
+# repo) and describe your own machines. Another path: set CLOISTER_CLUSTER.
+#
+# From this one file come
+#   - the server commands:  cloister cluster start <server> | stop <server> | status
+#                           (add --dry-run to see the docker commands without running them)
+#   - the setups' endpoints: a setup role with  server = "<alias>"  (setups/*.toml)
+#   - the hardware record:   results/<run>/cluster.json, written with every run
+#   - the task slots:        cloister run ... --remote  runs tasks on the other machines too
+#                            (slots and dir below; cloister cluster prepare <machine>)
+#
+# The example below is two machines joined by a Thunderbolt cable, a laptop (10.10.10.2)
+# and a workstation with two GPUs (10.10.10.1). Any number of machines and servers works;
+# setups/s1..s4 use the aliases laptop, writer, planner and all.
+
+# The llama.cpp Docker image, pinned by digest so every machine runs the same build.
+image = "ghcr.io/ggml-org/llama.cpp@sha256:748b8561f64c23e7314af553d51d072831822e4856c75abac3647e5988fdb366"
+
+# llama-server arguments every server gets, written as llama-server takes them:
+#   "<flag>" = value   ->  <flag> value
+#   "<flag>" = true    ->  <flag>            (false leaves a flag out)
+# Not allowed here: -m, -a, --host, --port (set from model, alias and port below).
+[defaults]
+"-c" = 65536        # context, shared by the parallel slots: 2 slots x 32k (raise to 64k+ per slot when VRAM allows; multi-step OpenCode runs often reach 40k-80k)
+"-np" = 2           # parallel slots
+"-fa" = "on"        # flash attention
+"-ctk" = "q8_0"     # KV cache, keys
+"-ctv" = "q8_0"     # KV cache, values
+"--fit" = "on"      # llama.cpp moves what does not fit in VRAM to RAM
+"--metrics" = true
+
+# --- machines ---------------------------------------------------------------------
+# [machines.<name>], any number.
+#   ssh         how to reach it, "user@host". LEAVE IT OUT for the machine the benchmark
+#               runs on (the orchestrator): exactly one machine has no ssh. Either machine
+#               can be the orchestrator—putting it on the workstation keeps long runs alive
+#               when the laptop unplugs, while putting it on the laptop keeps private repos,
+#               results and API keys on the laptop. Remote machines need key login and docker
+#               without sudo.
+#   address     the address this machine's servers listen on for the other machines
+#               (its end of the Thunderbolt link). Servers on the machine without ssh
+#               also listen on 127.0.0.1.
+#               With several cables to a machine, give a list instead, one address per
+#               cable: address = ["10.10.10.1", "10.10.11.1"]. The order is fixed: the
+#               first is lane 0, the next lane 1, and so on. See "Lanes" below.
+#   models_dir  where the GGUF files are, starting with / or ~/. Default "~/models".
+#               It is written into results/<run>/cluster.json: prefer ~/... over a path
+#               with your username in it.
+#   hardware    optional, for the record only (copied into results/<run>/cluster.json):
+#               the GPUs and RAM, as text or as a table.
+#   slots       optional, default 0 = none: how many tasks this machine runs at once (the
+#               agent and the tests, on its CPU) when a run is started with --remote.
+#               For machines with ssh. The machine without ssh takes no slots here: its
+#               number is the run's --parallel (0 with --remote to offload every repo task).
+#               Oversubscribing task slots slightly above your GPU server's -np (e.g. 8 task
+#               slots feeding 4-6 GPU slots) keeps the GPUs busy while agents pause for tests.
+#   dir         where Cloister is checked out on this machine, starting with / or ~/.
+#               Required when the machine has slots. `cloister cluster prepare <machine>`
+#               copies the code, repos.toml and the repo mirrors there and reports what
+#               is missing. Prefer ~/... over a path with your username in it.
+
+[machines.laptop]
+address = "10.10.10.2"
+hardware = "1x 8 GB GPU, 32 GB RAM"
+
+[machines.workstation]
+ssh = "user@10.10.10.1"
+address = "10.10.10.1"
+models_dir = "~/models"
+hardware = { gpus = ["24 GB GPU", "24 GB GPU"], ram_gb = 128 }
+# To run tasks on the workstation's CPU too (cloister run ... --remote):
+# slots = 8
+# dir = "~/cloister"
+
+# The same two machines with a SECOND CABLE between them, each cable its own subnet
+# (docs/thunderbolt.md, section 4). Replace the two address lines above with:
+#   [machines.laptop]        address = ["10.10.10.2", "10.10.11.2"]
+#   [machines.workstation]   address = ["10.10.10.1", "10.10.11.1"]
+# Same order on both machines: first cable first. The workstation's list is what makes
+# the lanes; the laptop's only says where its own server is published too.
+
+# [machines.third]
+# ssh = "user@10.10.10.3"
+# address = "10.10.10.3"
+
+# --- servers ----------------------------------------------------------------------
+# [servers.<name>], any number. `cloister cluster start <name>` runs it in a container
+# called cluster-<name>, after removing the other servers of this file on the same
+# machine that share a GPU with it or have the same port.
+#   machine  one of the machines above
+#   gpus     the GPU indexes it may use, e.g. [0] or [0, 1], or "all"
+#   port     the port it is published on
+#   alias    the served model name (llama.cpp -a). Setups refer to it: server = "<alias>".
+#            Two servers may share an alias if they share machine and port: two models
+#            for the same role, started one at a time (writer-moe / writer-dense below).
+#   model    the GGUF file, as a path under the machine's models_dir
+#   args     optional: arguments that differ from [defaults], in the same form
+#   lane     optional: the lane (index into the machine's address list) this server's
+#            traffic takes, instead of the automatic one. See "Lanes".
+#
+# Lanes (several cables to one machine). UNTESTED ON REAL HARDWARE: it was built and
+# unit-tested with one cable connected. With one address per machine nothing changes.
+#   - Every server listens on every address of its machine.
+#   - Each server PORT of a machine gets one lane: the machine's distinct ports, in the
+#     order they first appear in this file, take lane 0, 1, 2, ... and start again at 0
+#     when the lanes run out. In the example with two cables: 8090 (both writers) is
+#     lane 0, 8091 (planner) lane 1, 8092 (all-moe) lane 0 again. So the writer's
+#     requests travel over the first cable and the planner's over the second.
+#   - `lane = 1` on a server puts its port on that lane instead. Servers that share a
+#     port share its lane; they must not name different ones.
+#   - A setup role reaches its server on the lane's address. Servers on the machine
+#     without ssh are reached on 127.0.0.1, whatever the lanes.
+#   - At the start of a run, a lane that does not answer is replaced by the first other
+#     address of that machine that does; results/<run>/cluster.json records it
+#     (lane, address, fallback). A cable pulled DURING a run is not handled.
+#   - `cloister cluster status` lists each machine's lanes and the ports on them.
+#   This separates the streams; it is not expected to make inference faster
+#   (docs/thunderbolt.md, section 4).
+
+[servers.laptop]
+machine = "laptop"
+gpus = "all"
+port = 8090
+alias = "laptop"
+model = "unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_K_M.gguf"
+
+[servers.writer-moe]
+machine = "workstation"
+gpus = [0]
+port = 8090
+alias = "writer"
+model = "unsloth/Qwen3.6-35B-A3B-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_M.gguf"
+
+[servers.writer-dense]
+machine = "workstation"
+gpus = [0]
+port = 8090
+alias = "writer"
+model = "unsloth/Qwen3.6-27B-GGUF/Qwen3.6-27B-IQ4_XS.gguf"
+
+[servers.planner]
+machine = "workstation"
+gpus = [1]
+port = 8091
+alias = "planner"
+model = "unsloth/Qwen3.5-122B-A10B-GGUF/Q4_K_M/Qwen3.5-122B-A10B-Q4_K_M-00001-of-00003.gguf"
+
+[servers.all-moe]   # one model on both GPUs, every role: 4 slots x 32k
+machine = "workstation"
+gpus = [0, 1]
+port = 8092
+alias = "all"
+model = "unsloth/Qwen3.6-35B-A3B-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_M.gguf"
+args = { "-c" = 131072, "-np" = 4 }
+
+# --- sandbox ----------------------------------------------------------------------
+# Optional, and about the machine this file is on only. The sandbox hides your home
+# directory from model-written code; leave this table out to get the defaults.
+# A machine that runs tasks for --remote (slots above) uses the defaults too, unless the
+# Cloister folder on it (its dir) has a cluster.toml of its own: only this table is read
+# from that one, so it may hold nothing else. `cloister cluster prepare` never copies or
+# changes it.
+# [sandbox]
+# The real OpenCode binary (not a launcher script). Default: /snap/opencode/current/bin/opencode
+# if it exists, otherwise `opencode` on PATH. `~` expands. If it lives in your home
+# directory, list its folder in read_only too, or the sandbox cannot see it.
+# opencode = "~/.opencode/bin/opencode"
+#
+# Extra home-directory paths (toolchains) shown read-only inside the sandbox, on top
+# of the built-in ~/.local/opt, ~/.dotnet and ~/.local/bin. `~` expands; paths that
+# do not exist are skipped.
+# read_only = ["~/.cargo", "~/.opencode/bin"]
+# Everything listed can be read by model-written code: never list ~ itself or a
+# folder holding keys or credentials.

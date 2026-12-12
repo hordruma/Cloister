@@ -1,0 +1,46 @@
+# S1 - split across laptop + workstation GPUs:
+#   laptop          -> simple tasks (LAYA gate decides simple vs hard)
+#   workstation GPU0 -> writes hard tasks
+#   workstation GPU1 -> better model + RAM offload: plan and review
+# Each role names a server of cluster.toml by its alias (`cloister cluster start <server>`);
+# what each role served is recorded per run in results/<run>/endpoints.json and
+# cluster.json. The LAYA cut-off waits on S4 results.
+name = "s1-split"
+
+[roles.simple]
+where = "laptop GPU"
+server = "laptop"
+
+[roles.hard]
+where = "workstation GPU0"
+server = "writer"
+
+[roles.planreview]
+where = "workstation GPU1 + RAM"
+server = "planner"
+
+[roles.helpers]   # OpenCode helper agents: explore, general, compaction, title, summary
+where = "laptop GPU (same model as simple)"
+server = "laptop"
+
+[agent]
+cmd = ["@opencode"]
+route = "laya"   # LAYA difficulty (0 trivial .. 3 hard) below simple_below -> laptop writes
+# simple_below = ?   # NOT SET: choose it from the S4 (laptop alone) run with `cloister report`
+simple_build = "simple"
+timeout = 3600
+
+[agent.models]   # OpenCode agent -> role
+build = "hard"
+plan = "planreview"
+review = "planreview"
+# helpers: run on the laptop GPU when available
+explore = "helpers"
+general = "helpers"
+compaction = "helpers"
+title = "helpers"
+summary = "helpers"
+
+[agent.variants]   # pick with --variant B or --variant C
+B = ["plan", "build", "test", "build"]                      # plan+criteria -> write -> repo tests -> one fix if they fail
+C = ["plan", "build", "test", "build", "review", "build"]    # B, then review -> fix

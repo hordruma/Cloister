@@ -1,0 +1,81 @@
+# Your own source repos. Copy this file to repos.toml (git-ignored, stays on your
+# machine) and replace the examples with your repos. To keep the file somewhere
+# else, set CLOISTER_REPOS=/path/to/your-repos.toml.
+#
+# One table per repo. The table name is the repo's name inside Cloister: you pass
+# it to `cloister mine`, `validate` and `run --repos`, and it names the task files
+# under data/ and the task ids (<name>:pr12).
+#
+# Keys (regexes are Python `re`, searched in the file's path inside the repo;
+# single quotes keep backslashes as they are):
+#
+#   github        "owner/name" on GitHub. Cloned with your `gh` login, so private
+#                 repos work.
+#   source        where the tasks come from:
+#                   "prs"     = merged pull requests (task text: PR title + body)
+#                   "commits" = commits on the default branch that are not merges
+#                               (task text: commit message), for repos with few PRs
+#                 Either way only changes that touch both code and tests become tasks.
+#   test_file     regex. Every file it matches is a test file: hidden from the
+#                 model and put back only for scoring.
+#   runners       ordered list of [regex, kind] pairs. The first regex matching a
+#                 test file decides how it is run:
+#                   "go"      go test on the file's package
+#                   "jest"    npx jest on the file
+#                   "vitest"  npx vitest run on the file
+#                   "dotnet"  dotnet test on dotnet_project, filtered to the class
+#                             named like the file
+#                   "skip"    never run; put it above a broader pattern
+#                 A test file no pair matches is hidden but not run.
+#   ignore        optional regex: files that are never task content (docs,
+#                 lockfiles, generated output). Default:
+#                   '\.(md|lock|svg|png|jpg|jpeg|gif|pdf)$|(^|/)(dist|coverage)/'
+#   node_modules  optional, default false. true = install the repo's npm packages
+#                 (package-lock.json at the repo root) before the agent starts, so
+#                 it can run the JS tests itself.
+#   dotnet_project, dotnet_dir
+#                 both required when the repo has a "dotnet" runner, paths inside
+#                 the repo. dotnet_project = the test project file that `dotnet test`
+#                 runs. dotnet_dir = the directory that holds the .NET code: a
+#                 changed .cs file under it makes the agent's test step run the
+#                 test project, and JS/TS files under it are left out of that
+#                 step's jest/vitest run.
+#
+# The agent's test step (setups with a "test" step) runs the repo's own tests related
+# to the files the agent changed, one command per runner kind the repo lists.
+
+# A Go service; tasks from its merged pull requests.
+[your-go-service]
+github = "your-org/your-go-service"
+source = "prs"
+test_file = '_test\.go$|(^|/)testdata/'
+runners = [
+    ['_test\.go$', "go"],
+]
+
+# A web app tested with jest. Its browser tests need a running app, so they are
+# hidden like every test file but never run.
+[your-web-app]
+github = "your-org/your-web-app"
+source = "prs"
+test_file = '(^|/)(__tests__|e2e)/|\.(test|spec)\.[cm]?[jt]sx?$'
+runners = [
+    ['^e2e/', "skip"],
+    ['(^|/)__tests__/.*\.[cm]?[jt]sx?$|\.(test|spec)\.[cm]?[jt]sx?$', "jest"],
+]
+node_modules = true
+
+# A repo with few pull requests: tasks come from its commits. JS tests run with
+# vitest, C# tests with dotnet. Generated files under build/ are never task content.
+[your-desktop-app]
+github = "your-name/your-desktop-app"
+source = "commits"
+test_file = '^engine/tests/|\.(test|spec)\.[cm]?[jt]sx?$'
+runners = [
+    ['^engine/tests/.*\.cs$', "dotnet"],
+    ['\.(test|spec)\.[cm]?[jt]sx?$', "vitest"],
+]
+ignore = '\.(md|lock|svg|png|jpg|jpeg|gif|pdf)$|(^|/)(dist|coverage|build)/'
+node_modules = true
+dotnet_project = "engine/tests/Engine.Tests.csproj"
+dotnet_dir = "engine"

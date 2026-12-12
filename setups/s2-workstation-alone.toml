@@ -1,0 +1,33 @@
+# S2 - workstation alone (laptop unplugged): the fall-back path.
+name = "s2-workstation-alone"
+
+[roles.hard]
+where = "workstation GPU0"   # cloister cluster start writer-moe | writer-dense
+server = "writer"
+
+[roles.planreview]
+where = "workstation GPU1 + RAM"   # cloister cluster start planner
+server = "planner"
+
+[roles.helpers]   # OpenCode helper agents: explore, general, compaction, title, summary
+where = "workstation GPU0 (laptop unplugged)"
+server = "writer"
+
+[agent]
+cmd = ["@opencode"]
+timeout = 3600
+
+[agent.models]   # OpenCode agent -> role
+build = "hard"
+plan = "planreview"
+review = "planreview"
+# helpers: fall back to the workstation writer when the laptop is unplugged
+explore = "helpers"
+general = "helpers"
+compaction = "helpers"
+title = "helpers"
+summary = "helpers"
+
+[agent.variants]   # pick with --variant B or --variant C
+B = ["plan", "build", "test", "build"]                      # plan+criteria -> write -> repo tests -> one fix if they fail
+C = ["plan", "build", "test", "build", "review", "build"]    # B, then review -> fix

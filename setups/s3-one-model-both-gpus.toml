@@ -1,0 +1,25 @@
+# S3 - one model across both workstation GPUs, serving every role with parallel streams.
+# Example model: Qwen3.6-35B-A3B MoE (`cloister cluster start all-moe`).
+name = "s3-one-model-both-gpus"
+
+[roles.all]
+where = "workstation GPU0+GPU1"
+server = "all"
+
+[agent]
+cmd = ["@opencode"]
+timeout = 3600
+
+[agent.models]   # OpenCode agent -> role
+build = "all"
+plan = "all"
+review = "all"
+explore = "all"
+general = "all"
+compaction = "all"
+title = "all"
+summary = "all"
+
+[agent.variants]   # pick with --variant B or --variant C
+B = ["plan", "build", "test", "build"]                      # plan+criteria -> write -> repo tests -> one fix if they fail
+C = ["plan", "build", "test", "build", "review", "build"]    # B, then review -> fix

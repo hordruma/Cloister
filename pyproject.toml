@@ -1,0 +1,63 @@
+[project]
+name = "cloister"
+version = "0.1.0a1"
+description = "Experimental multi-machine benchmark for local and cloud LLM setups on accepted repo work and SWE-bench Verified mini."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+keywords = [
+    "llm",
+    "benchmark",
+    "local-llm",
+    "llama-cpp",
+    "thunderbolt",
+    "multi-gpu",
+    "swebench",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: System :: Benchmark",
+]
+# laya, swebench and pyarrow are regular dependencies: `uv run` reinstalls the project
+# WITHOUT optional extras, which would otherwise silently remove them mid-run.
+dependencies = [
+    "aiohttp>=3.9",
+    "laya==0.5.11",
+    "pyarrow>=26.0.1",
+    "swebench==5.0.2",
+]
+
+[project.urls]
+Homepage = "https://github.com/hordruma/Cloister"
+Repository = "https://github.com/hordruma/Cloister"
+Documentation = "https://github.com/hordruma/Cloister#readme"
+Issues = "https://github.com/hordruma/Cloister/issues"
+
+[project.scripts]
+cloister = "cloister.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.9.0",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 115
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
