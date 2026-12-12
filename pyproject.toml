@@ -1,17 +1,18 @@
 [project]
 name = "cloister"
 version = "0.1.0a1"
-description = "Experimental multi-machine benchmark for local and cloud LLM setups on accepted repo work and SWE-bench Verified mini."
+description = "Build and run a home multi-machine LLM coding cluster over Thunderbolt, and benchmark/tune it on real repo work and SWE-bench Verified mini."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.12"
 keywords = [
     "llm",
-    "benchmark",
+    "home-cluster",
     "local-llm",
     "llama-cpp",
     "thunderbolt",
     "multi-gpu",
+    "benchmark",
     "swebench",
 ]
 classifiers = [

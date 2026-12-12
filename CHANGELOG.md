@@ -2,9 +2,9 @@
 
 ## 0.1.0a1 — Experimental Alpha (2026-12-12)
 
-Initial public **experimental** preview of Cloister.
+Initial public **experimental** preview of Cloister — a system for building and running a home multi-machine LLM coding cluster over Thunderbolt, and benchmarking/tuning it on real repository tasks.
 
-> **Status note:** Core orchestration, sandboxing, remote SSH task slots, LAYA routing, and token metering are validated on a two-machine Linux Thunderbolt 4 cluster, while **additional heterogeneous mixed-model coding benchmark sweeps and `> 2` machine topologies are still pending**.
+> **Status note:** Core home-cluster server management, sandboxing, remote SSH task slots, LAYA routing, token metering, and 3-GPU throughput/KV benchmarks are validated on a two-machine Linux Thunderbolt 4 cluster, while **additional heterogeneous mixed-model coding solve-rate runs and `> 2` machine topologies are still pending**.
 
 ### Highlights
 - **Task mining & validation (`cloister mine`, `cloister validate`):** Turns merged PRs or commits from repositories configured in local git-ignored `repos.toml` into reproducible fail-to-pass tasks (Go, Jest, Vitest, and .NET test runners), alongside **SWE-bench Verified mini** (`cloister swebench-tasks`).

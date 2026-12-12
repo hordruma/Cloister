@@ -5,14 +5,36 @@
 [![CI](https://github.com/hordruma/Cloister/actions/workflows/ci.yml/badge.svg)](https://github.com/hordruma/Cloister/actions/workflows/ci.yml)
 
 > [!IMPORTANT]
-> **Experimental Release (`v0.1.0-alpha.1`)** — Cloister is under active experimentation. Core multi-machine orchestration, bubblewrap sandboxing, remote SSH task slots, LAYA difficulty routing, and token metering have been validated on a two-machine Linux Thunderbolt 4 setup, while **additional heterogeneous mixed-model benchmark evaluations and `> 2` machine topologies are still pending** (see [Preliminary Benchmarks](docs/benchmarks.md)). CLI flags and setup schemas may evolve between alpha releases.
+> **Experimental Release (`v0.1.0-alpha.1`)** — Cloister is under active experimentation. Core multi-machine home-cluster management, bubblewrap sandboxing, remote SSH task slots, LAYA difficulty routing, and token metering have been validated on a two-machine Linux Thunderbolt 4 setup, while **additional heterogeneous mixed-model coding solve-rate runs and `> 2` machine topologies are still pending** (see [Home Cluster Architectures & Benchmarks](docs/benchmarks.md)). CLI flags and setup schemas may evolve between alpha releases.
 
-A benchmark for local LLM setups spread over your own machines: a laptop, a
-workstation, any number of them, linked by Thunderbolt. It takes work already
-accepted in your own repos, has each setup redo it from scratch, and compares
-**solve rate, tokens and time**. It was built on one laptop and one two-GPU
-workstation; that layout ships as the example (initial 2-node cluster throughput
-and 3-GPU multi-model mixture data: [docs/benchmarks.md](docs/benchmarks.md)).
+Turn the machines on your desk—a workstation, a laptop, or more, linked by
+Thunderbolt—into a **home multi-GPU LLM coding cluster**, and empirically
+measure what every machine, model, and role split actually adds on real code.
+
+Cloister is built to be two things together:
+
+1. **A practical home LLM cluster over Thunderbolt (`cloister cluster`, [docs/thunderbolt.md](docs/thunderbolt.md)):**
+   - Declares your machines, GPUs, Thunderbolt cable lanes, and pinned `llama.cpp`
+     Docker model servers in one `cluster.toml` (`cloister cluster start | stop | status`),
+     with zero `sudo` on remote machines.
+   - Splits coding-agent roles across GPUs (**Planner & Reviewer**, **Coder / Writer**,
+     **Helper / Explorer**, plus LAYA difficulty routing) on independent per-machine
+     servers—so **unplugging your laptop never crashes a workstation server**, and
+     switching to workstation-alone or laptop-alone is a single flag.
+   - Pools CPU cores across machines (`cloister cluster prepare`, `cloister run --remote`)
+     to run sandboxed coding tasks and test suites in parallel across every box on the link.
+2. **An empirical harness to tune that cluster on real repo work (`cloister mine | validate | run | report`):**
+   - Takes accepted PRs or commits from your own repos, has each cluster layout redo them
+     from scratch inside a `bubblewrap` sandbox, and compares **solve rate, tokens, and
+     wall-clock tasks/hour**—so you can test your own home cluster instead of guessing from
+     synthetic token benchmarks.
+
+![Turning a Desktop + Laptop Into a 3-GPU Home LLM Cluster Over Thunderbolt 4](docs/assets/cloister_shareable.png)
+
+Built and tested on a two-GPU desktop workstation (`2× RTX 5070 Ti 32 GB + 125 GB DDR5`)
+plus a laptop (`RTX 5060 8 GB + 62 GB DDR5`) over a single `40 Gb/s` Thunderbolt 4 cable;
+that layout ships as the reference setup (full 3-way cluster data:
+[docs/benchmarks.md](docs/benchmarks.md)).
 
 Task sources:
 - **Your own repos**, listed in `repos.toml` (git-ignored, so private repo names stay
