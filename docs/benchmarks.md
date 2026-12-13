@@ -1,10 +1,10 @@
 # Home LLM Cluster Architectures & Thunderbolt 4 Benchmarks (Experimental)
 
 > [!IMPORTANT]
-> **Experimental Release (`v0.1.0-alpha.1`)** — All four hardware throughput and KV-capacity datasets below are complete on the two-node reference home cluster (`Desktop Workstation: 2× RTX 5070 Ti 32 GB + 125 GB DDR5 + Gen5 NVMe` linked over one `40 Gb/s` Thunderbolt 4 cable to `Laptop: RTX 5060 8 GB + 62 GB DDR5`).
+> **Experimental Release (`v0.1.0-alpha.1`)** — All five hardware throughput and KV-capacity suites below (54 configurations spanning `2-bit` to full `16-bit BF16`) are complete on the two-node reference home cluster (`Desktop Workstation: 2× RTX 5070 Ti 32 GB + 125 GB DDR5 + Gen5 NVMe` linked over one `40 Gb/s` Thunderbolt 4 cable to `Laptop: RTX 5060 8 GB + 62 GB DDR5`).
 >
 > **Still pending for upcoming releases:**
-> - Additional heterogeneous mixed-model end-to-end coding solve-rate runs (`Plan` / `Coder` / `Helper` permutations and LAYA difficulty-threshold sweeps)
+> - End-to-end coding solve-rate sweeps across heterogeneous role combinations and LAYA difficulty thresholds
 > - Full multi-setup coding solve-rate comparisons on **SWE-bench Verified mini**
 > - Testing `> 2` machine Thunderbolt topologies
 
@@ -88,3 +88,25 @@ Pools both Workstation GPUs (`32 GB`) and the Laptop GPU (`8 GB`) into a single 
 | **DeepSeek V4.1 Flash** | `IQ2_XXS*+IQ4_NL` / `Q8_0` | `128k` *(hybrid)* | `128k` *(hybrid)* | `12.2 + 14.4 + 6.1 = 32.7 GB` | **21.2 tok/s** (`4 × 16k`) | **11.0 tok/s** (`1 × 64k`) |
 
 > **Why Cloister defaults to Way 1 instead of Way 3 (`--rpc`):** Pooling VRAM with `--rpc` is genuinely useful when a single `21–30 GB` pure-VRAM checkpoint needs a `192k–384k` `Q8_0` KV pool, and Thunderbolt 4's `0.28 ms` latency keeps multi-stream scaling smooth up to `8×`. For daily home-cluster coding, however, **Way 1** (independent per-GPU role servers managed by `cloister cluster`) delivers **1.5×–3.9× higher aggregate decode speed** (`356 vs 92 tok/s` on 6-bit Qwen 4 workflows at `16k`), comparable total context (`352k–384k`), and **unplug safety**—pulling the Thunderbolt cable never crashes your workstation servers.
+
+---
+
+## Zero-NVMe High-Precision Home Cluster: `8-Bit Q8_0` & Full `16-Bit BF16`
+
+To test near-lossless `8-bit` (`Q8_0`) and unquantized `16-bit` (`BF16`) weights across the 3-GPU + `125 GB DDR5` home cluster without NVMe streaming artifacts, all 13 configurations below ran with `--load-mode none --lazy-mode off` (`100%` VRAM + DDR5 resident before the first request, verified via `/proc/diskstats`):
+
+![Home Cluster High-Precision Suite: Full 16-Bit BF16 & 8-Bit Q8_0 Across 3 GPUs + 125 GB DDR5](assets/cloister_hiprec_dashboard.png)
+
+### 1. `Qwen 4 35B-A3B` Full Precision Ladder (`2× RTX 5070 Ti + 125 GB DDR5`, `@ 16k` Code)
+- **Full `16-bit BF16` (`112.8 GB`, `KV: F16`, `64k` pool):** **`21.5 tok/s`** (`1×`) → **`35.9 tok/s`** (`2×`; `48.1 tok/s` across `4 × 8k`).
+- **`8-bit Q8_0` (`60.0 GB`, `KV: F16`, `128k` pool):** **`46.9 tok/s`** (`1×`) → **`68.3 tok/s`** (`2×`) → **`89.2 tok/s`** (`4×`) — **2.2× faster** than `BF16` with **2× the KV pool**.
+- **`8-bit Q8_0` (`60.0 GB`, `KV: Q8_0`, `128k` pool):** **`47.3 tok/s`** (`1×`) → **`61.7 tok/s`** (`2×`) → **`99.1 tok/s`** (`4×`).
+- **`6-bit UD-Q6_K_XL` (`52.2 GB`, `KV: Q8_0`, `128k` pool):** **`64.9 tok/s`** (`1×`) → **`93.3 tok/s`** (`2×`) → **`142.9 tok/s`** (`4×`).
+
+### 2. `8-Bit` Models Right on the `32 GB` VRAM Cliff (`WS Alone` vs `3-GPU RPC`)
+- **`Qwen 3.8 27B Dense Q8_0` (`29.1 GB`):** On `32 GB` Workstation Alone, pure-VRAM `Q8_0` KV caps at `64k` (`42.7 tok/s` @ `8k×4`; cannot fit `16k×4` or `64k×1`, and allowing DDR5 spill for `96k` KV drops decode to `13.1–21.1 tok/s`). Pooling the Laptop's `8 GB` via `3-GPU --rpc` (`40 GB` pure VRAM) doubles pure-VRAM KV to **`128k`** and accelerates 4-stream decode by **`+74%`** (**`74.5 tok/s`** @ `8k×4`, **`67.8 tok/s`** @ `16k×4`).
+- **`Inkling-2-Mini Q8_0` (`27.8 GB`):** `3-GPU --rpc` expands pure-VRAM `Q8_0` KV by **`+50%`** (`128k → 192k`, unlocking `32k×4` = `63.5 tok/s` and `64k×2` = `40.7 tok/s`) while matching Workstation 4-stream throughput (`82.2 vs 78.9 tok/s` @ `8k×4`).
+
+### 3. All-`8-Bit` & Full-`BF16` 3-GPU Role-Split Home Clusters vs `8-Bit` Workstation Alone
+- **`HiMix 2` (All `8-Bit`: `Qwen 4 Q8_0` Plan + `Flint 40B Q8_0` Code + Laptop `Qwen 3.5 4B Q8_0` Helper, `352k` KV):** Delivers **`385.7 tasks/hr`** (`152.5 tok/s`) @ `8k`, **`250.1 tasks/hr`** (`124.8 tok/s`) @ `16k`, and completes **`64k`** tasks at **`69.1 tasks/hr`** (`84.3 tok/s`) — **`2.2×–2.4×` faster** than `Qwen 4 Q8_0` alone on the Workstation (`176.1 tasks/hr` @ `8k`, `82.2 tok/s` max `2 tasks` @ `16k`, OOM at `16k×4` and `64k`).
+- **`HiMix 3` (`16-Bit BF16` Workstation + `8-Bit` Laptop: `Qwen 4 BF16 112.8 GB` Plan + pure-VRAM `Gemma 4 E4B BF16 15.1 GB` Code + Laptop `Qwen 3.5 4B Q8_0` Helper, `224k` `F16` KV):** Fits completely in `VRAM + 125 GB DDR5` (`7.1 GB` RAM headroom) and reaches **`317.2 tok/s`** @ `8k` and **`179.1 tok/s`** @ `16k`.
